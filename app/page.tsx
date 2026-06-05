@@ -1,65 +1,120 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+
+type SignalType = "buying_interest" | "objection" | "confusion";
+
+interface Signal {
+  type: SignalType;
+  quote: string;
+  tip: string;
+}
+
+const BADGE_STYLES: Record<SignalType, string> = {
+  buying_interest: "bg-green-500/10 text-green-400 border-green-500/20",
+  objection: "bg-red-500/10 text-red-400 border-red-500/20",
+  confusion: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
+};
+
+const BADGE_LABELS: Record<SignalType, string> = {
+  buying_interest: "Buying Interest",
+  objection: "Objection",
+  confusion: "Confusion",
+};
 
 export default function Home() {
+  const [transcript, setTranscript] = useState("");
+  const [signals, setSignals] = useState<Signal[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [hasAnalysed, setHasAnalysed] = useState(false);
+
+  async function handleAnalyse() {
+    setLoading(true);
+    setError("");
+    setSignals([]);
+    setHasAnalysed(false);
+
+    try {
+      const res = await fetch("/api/analyse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Something went wrong");
+        return;
+      }
+
+      setSignals(data.signals);
+      setHasAnalysed(true);
+    } catch {
+      setError("Failed to connect to the server");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="min-h-screen bg-background p-8 max-w-2xl mx-auto">
+      <h1 className="text-3xl font-bold mb-2">Transcript Analyser</h1>
+      <p className="text-muted-foreground mb-8">
+        Paste a meeting transcript to detect buying signals, objections, and confusion.
+      </p>
+
+      <div className="space-y-4">
+        <Textarea
+          placeholder="Paste your meeting transcript here..."
+          className="min-h-48 resize-none"
+          value={transcript}
+          onChange={(e) => setTranscript(e.target.value)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+        <Button
+          onClick={handleAnalyse}
+          disabled={loading || !transcript.trim()}
+          className="w-full"
+        >
+          {loading ? "Analysing..." : "Analyse Transcript"}
+        </Button>
+      </div>
+
+      {error && (
+        <p className="text-red-400 text-sm mt-4">{error}</p>
+      )}
+
+      {hasAnalysed && signals.length === 0 && (
+        <p className="text-muted-foreground text-sm mt-8 text-center">
+          No signals detected.
+        </p>
+      )}
+
+      {signals.length > 0 && (
+        <div className="mt-8 space-y-4">
+          <h2 className="text-xl font-semibold">Detected Signals</h2>
+          {signals.map((signal, index) => (
+            <Card key={index}>
+              <CardHeader className="pb-2">
+                <Badge variant="outline" className={BADGE_STYLES[signal.type]}>
+                  {BADGE_LABELS[signal.type]}
+                </Badge>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <p className="text-sm text-muted-foreground italic">
+                  &ldquo;{signal.quote}&rdquo;
+                </p>
+                <p className="text-sm">{signal.tip}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }
