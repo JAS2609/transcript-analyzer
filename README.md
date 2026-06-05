@@ -98,7 +98,7 @@ Prospect: Send me a pricing deck and I'll get back to you.
 
 **UI:**
 
-![Transcript Analyzer screenshot](./screenshot.png)
+![Transcript Analyzer screenshot](./public/screenshot.png)
 
 ---
 
